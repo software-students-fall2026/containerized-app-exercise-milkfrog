@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Reminders{% endblock %}
+{% block content %}
+
+
+<div class="page-heading">
+  <div>
+    <h1>Food reminders</h1>
+    <p>Keep track of food approaching its package date.</p>
+  </div>
+  <div class="actions">
+    <a class="button secondary" href="{{ url_for('reminders.history') }}">View history</a>
+  </div>
+</div>
+
+<section class="panel" style="padding: 1.25rem; margin-bottom: 1.5rem;">
+  <h2>Inventory overview</h2>
+  <p class="results">{{ total }} active items · {{ urgent_count }} need attention · Today: {{ today }}</p>
+</section>
+
+<h2>Upcoming food dates</h2>
+{% if foods %}
+  <ul class="food-list">
+    {% for food in foods %}
+      <li class="panel food-row">
+        <div>
+          <h2>{{ food.name }}</h2>
+          <span class="muted">{{ places[food.place] if places is defined else food.place|capitalize }}</span>
+        </div>
+        <div>
+          <time datetime="{{ food.date }}">{{ food.date }}</time>
+          <p class="muted">
+            {% if food.days_remaining < 0 %}
+              {{ food.days_remaining|abs }} days past
+            {% elif food.days_remaining == 0 %}
+              Due today
+            {% else %}
+              {{ food.days_remaining }} days remaining
+            {% endif %}
+          </p>
+        </div>
+        <div>
+          <span class="tag reminder-{{ food.reminder_state }}">{{ food.reminder_state|capitalize }}</span>
+        </div>
+        <div class="actions">
+          <form method="POST" action="{{ url_for('reminders.update_status', key=food.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="status" value="consumed">
+            <button class="small" type="submit">Consumed</button>
+          </form>
+          <form method="POST" action="{{ url_for('reminders.update_status', key=food.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="status" value="discarded">
+            <button class="secondary small" type="submit">Discarded</button>
+          </form>
+        </div>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <section class="panel empty">
+    <h2>Your inventory is empty</h2>
+    <p>Add some food to start tracking package dates.</p>
+    <a class="button" href="{{ url_for('inventory.create') }}">Add food</a>
+  </section>
+{% endif %}
+{% endblock %}
