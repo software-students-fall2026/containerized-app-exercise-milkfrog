@@ -1,4 +1,3 @@
-
 """Test reminder rules, reminder pages and food history."""
 
 from datetime import date, timedelta
@@ -6,29 +5,18 @@ from datetime import date, timedelta
 import pytest
 
 from inventory import repository
+
 from reminders.rules import left, state
 from tests.helpers import FOOD, hidden
 
 
-
-
-
-
-@pytest.fixture
-def client(app):
-    """Create a test client for reminder routes."""
-    return app.test_client()
-
-
 def add_food(db, name, package_date):
-    """Add a food item for reminder tests."""
-    return repository.add(
-        db, {**FOOD, "name": name, "date": package_date}
-    )
+    """Add a food item"""
+    return repository.add(db, {**FOOD, "name": name, "date": package_date})
 
 
 def test_reminder_rules():
-    """Calculate remaining days and determine reminder states."""
+    """Calculate remaining days"""
     today = date(2026, 11, 30)
 
     assert left("2026-12-03", today) == 3
@@ -36,11 +24,12 @@ def test_reminder_rules():
     assert left("2026-11-29", today) == -1
 
     assert state("2026-11-29", today) == "past"
+
     assert state("2026-11-30", today) == "today"
+
     assert state("2026-12-02", today) == "soon"
+
     assert state("2026-12-10", today) == "fine"
-
-
 
 
 @pytest.mark.parametrize(
@@ -48,20 +37,20 @@ def test_reminder_rules():
     ["invalid", "2026-02-30", None, 123],
 )
 def test_invalid_reminder_dates(value):
-    """Reject invalid package dates."""
+    """Reject invalid"""
     with pytest.raises(ValueError):
         left(value, date.today())
 
 
 def test_invalid_reminder_period():
-    """Reject invalid reminder periods."""
+    """Reject invalid"""
     for ahead in (-1, 1.5, True):
         with pytest.raises(ValueError):
             state("2026-12-03", date.today(), ahead)
 
 
 def test_reminders_page(client, db):
-    """Display active foods and their reminder states."""
+    """Display active foods"""
     today = date.today()
 
     add_food(db, "Apple", today.isoformat())
@@ -71,6 +60,7 @@ def test_reminders_page(client, db):
     page = client.get("/reminders/")
 
     assert page.status_code == 200
+
     assert b"Food reminders" in page.data
     assert b"Apple" in page.data
     assert b"Milk" in page.data
@@ -79,7 +69,7 @@ def test_reminders_page(client, db):
 
 
 def test_reminders_only_show_active_foods(client, db):
-    """Hide consumed and discarded foods from active reminders."""
+    """Hide consumed"""
     key = add_food(db, "Apple", date.today().isoformat())
     repository.mark(db, key, "consumed")
 
@@ -90,7 +80,7 @@ def test_reminders_only_show_active_foods(client, db):
 
 
 def test_update_food_status(client, db):
-    """Mark food as consumed or discarded."""
+    """Mark food"""
     key = add_food(db, "Apple", date.today().isoformat())
 
     page = client.get("/reminders/")
@@ -110,7 +100,7 @@ def test_update_food_status(client, db):
 
 
 def test_restore_food(client, db):
-    """Restore a consumed food to active inventory."""
+    """Restore consumed food"""
     key = add_food(db, "Apple", date.today().isoformat())
     repository.mark(db, key, "consumed")
 
@@ -130,16 +120,12 @@ def test_restore_food(client, db):
 
 
 def test_history_page(client, db):
-    """Display consumed and discarded foods in date order."""
+    """Display consumed and discarded foods"""
     today = date.today()
 
     apple = add_food(db, "Apple", today.isoformat())
-    milk = add_food(
-        db, "Milk", (today + timedelta(days=2)).isoformat()
-    )
-    bread = add_food(
-        db, "Bread", (today - timedelta(days=2)).isoformat()
-    )
+    milk = add_food(db, "Milk", (today + timedelta(days=2)).isoformat())
+    add_food(db, "Bread", (today - timedelta(days=2)).isoformat())
 
     repository.mark(db, apple, "consumed")
     repository.mark(db, milk, "discarded")
@@ -154,7 +140,7 @@ def test_history_page(client, db):
 
 
 def test_invalid_status(client, db):
-    """Reject invalid food status changes."""
+    """Reject invalid food"""
     key = add_food(db, "Apple", date.today().isoformat())
 
     page = client.get("/reminders/")
@@ -170,7 +156,7 @@ def test_invalid_status(client, db):
 
 
 def test_missing_food(client):
-    """Return 404 when updating a food that does not exist."""
+    """Return 404 when food does not exist."""
     with client.session_transaction() as session:
         session["csrf_token"] = "test-token"
 

@@ -1,6 +1,4 @@
-"""Reminder and history pages for ExpiryMate."""
-
-
+"""Reminder and history"""
 
 from datetime import date
 
@@ -18,33 +16,25 @@ from flask import (
 from inventory import repository
 from reminders.rules import left, state
 
-
 reminders = Blueprint("reminders", __name__, url_prefix="/reminders")
 
 
-
-
-
-
 def get_db():
-    """Return the shared MongoDB database."""
+    """Return shared MongoDB"""
     return current_app.extensions["expirymate_db"]
 
+
 def prepare_food(food, today):
-    """Add reminder information to a food record."""
+    """Add reminder information"""
     days = left(food["date"], today)
     food["days_remaining"] = days
     food["reminder_state"] = state(food["date"], today)
     return food
 
 
-
-
-
-
 @reminders.get("/")
 def index():
-    """Display active foods and their reminder states."""
+    """active foods and reminder states"""
     today = date.today()
     foods = repository.find(get_db(), status="active")
     foods = [prepare_food(food, today) for food in foods]
@@ -60,13 +50,9 @@ def index():
     )
 
 
-
-
-
-
 @reminders.post("/<key>/status")
 def update_status(key):
-    """Change a food's status."""
+    """Change status"""
     new_status = request.form.get("status", "")
 
     if new_status not in {"active", "consumed", "discarded"}:
@@ -74,7 +60,7 @@ def update_status(key):
 
     success = repository.mark(get_db(), key, new_status)
     if not success:
-        abort(404, "This food could not be found.")
+        abort(404, "food could not be found.")
 
     messages = {
         "active": "Food restored to your inventory.",
@@ -89,14 +75,9 @@ def update_status(key):
     return redirect(url_for("reminders.index"), code=303)
 
 
-
-
-
-
-
 @reminders.get("/history")
 def history():
-    """Display consumed and discarded foods."""
+    """Display consumed foods"""
     db = get_db()
     consumed = repository.find(db, status="consumed")
     discarded = repository.find(db, status="discarded")
