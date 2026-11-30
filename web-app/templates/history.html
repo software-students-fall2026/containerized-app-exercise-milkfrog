@@ -1,0 +1,58 @@
+
+{% extends "base.html" %}
+{% block title %}History{% endblock %}
+{% block content %}
+
+
+<div class="page-heading">
+  <div>
+    <h1>Food history</h1>
+    <p>View foods you have consumed or discarded.</p>
+  </div>
+  <a class="button secondary" href="{{ url_for('reminders.index') }}">Back to reminders</a>
+</div>
+
+<section>
+  <h2>History overview</h2>
+  <p class="results">{{ consumed_count }} consumed · {{ discarded_count }} discarded</p>
+</section>
+
+{% if foods %}
+  <ul class="food-list">
+    {% for food in foods %}
+      <li class="panel food-row">
+        <div>
+          <h2>{{ food.name }}</h2>
+          <span class="muted">{{ places[food.place] if places is defined else food.place|capitalize }}</span>
+        </div>
+        <div>
+          <time datetime="{{ food.date }}">{{ food.date }}</time>
+          <p class="muted">{{ labels[food.label] if labels is defined else food.label }}</p>
+        </div>
+        <div>
+          {% if food.status == "consumed" %}
+            <span class="tag">Consumed</span>
+          {% else %}
+            <span class="tag reminder-past">Discarded</span>
+          {% endif %}
+        </div>
+        <div class="actions">
+          <form method="POST" action="{{ url_for('reminders.update_status', key=food.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="status" value="active">
+            <button class="secondary small" type="submit">Restore</button>
+          </form>
+        </div>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <section class="panel empty">
+    <h2>No history yet</h2>
+    <p>Foods marked as consumed or discarded will appear here.</p>
+    <a class="button" href="{{ url_for('reminders.index') }}">View reminders</a>
+  </section>
+{% endif %}
+{% endblock %}
+
+
