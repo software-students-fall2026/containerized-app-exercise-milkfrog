@@ -1,7 +1,8 @@
-"""Shared food fixtures and form helpers."""
+"""Test helpers"""
 
 import re
 
+USER = "tester"
 FOOD = {
     "name": "Plain Yogurt",
     "date": "2026-12-03",
@@ -11,5 +12,5 @@ FOOD = {
 
 
 def hidden(page, name):
-    """Read a hidden form field from the rendered response."""
+    """Hidden field value"""
     return re.search(f'name="{name}" value="([^"]+)"', page.get_data(as_text=True))[1]

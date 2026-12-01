@@ -1,4 +1,4 @@
-"""Test reminder rules, reminder pages and food history."""
+"""Reminder tests"""
 
 from datetime import date, timedelta
 
@@ -7,16 +7,17 @@ import pytest
 from inventory import repository
 
 from reminders.rules import left, state
-from tests.helpers import FOOD, hidden
+
+from tests.helpers import FOOD, USER, hidden
 
 
 def add_food(db, name, package_date):
     """Add a food item"""
-    return repository.add(db, {**FOOD, "name": name, "date": package_date})
+    return repository.add(db, {**FOOD, "name": name, "date": package_date}, user=USER)
 
 
 def test_reminder_rules():
-    """Calculate remaining days"""
+    """Calculate remaining day"""
     today = date(2026, 11, 30)
 
     assert left("2026-12-03", today) == 3
@@ -71,7 +72,7 @@ def test_reminders_page(client, db):
 def test_reminders_only_show_active_foods(client, db):
     """Hide consumed"""
     key = add_food(db, "Apple", date.today().isoformat())
-    repository.mark(db, key, "consumed")
+    repository.mark(db, key, "consumed", user=USER)
 
     page = client.get("/reminders/")
 
@@ -92,7 +93,7 @@ def test_update_food_status(client, db):
     )
 
     assert result.status_code == 303
-    assert repository.get(db, key)["status"] == "consumed"
+    assert repository.get(db, key, user=USER)["status"] == "consumed"
 
     page = client.get("/reminders/history")
     assert b"Apple" in page.data
@@ -102,7 +103,7 @@ def test_update_food_status(client, db):
 def test_restore_food(client, db):
     """Restore consumed food"""
     key = add_food(db, "Apple", date.today().isoformat())
-    repository.mark(db, key, "consumed")
+    repository.mark(db, key, "consumed", user=USER)
 
     page = client.get("/reminders/history")
     token = hidden(page, "csrf_token")
@@ -113,7 +114,7 @@ def test_restore_food(client, db):
     )
 
     assert result.status_code == 303
-    assert repository.get(db, key)["status"] == "active"
+    assert repository.get(db, key, user=USER)["status"] == "active"
 
     page = client.get("/reminders/")
     assert b"Apple" in page.data
@@ -127,8 +128,8 @@ def test_history_page(client, db):
     milk = add_food(db, "Milk", (today + timedelta(days=2)).isoformat())
     add_food(db, "Bread", (today - timedelta(days=2)).isoformat())
 
-    repository.mark(db, apple, "consumed")
-    repository.mark(db, milk, "discarded")
+    repository.mark(db, apple, "consumed", user=USER)
+    repository.mark(db, milk, "discarded", user=USER)
 
     page = client.get("/reminders/history")
 
@@ -152,11 +153,11 @@ def test_invalid_status(client, db):
     )
 
     assert result.status_code == 400
-    assert repository.get(db, key)["status"] == "active"
+    assert repository.get(db, key, user=USER)["status"] == "active"
 
 
 def test_missing_food(client):
-    """Return 404 when food does not exist."""
+    """Missing food is 404"""
     with client.session_transaction() as session:
         session["csrf_token"] = "test-token"
 

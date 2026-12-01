@@ -1,6 +1,7 @@
-"""Inventory pages and food form handling."""
+"""Inventory pages"""
 
 from bson import ObjectId
+
 from flask import (
     Blueprint,
     abort,
@@ -9,6 +10,7 @@ from flask import (
     redirect,
     render_template,
     request,
+    session,
     url_for,
 )
 from itsdangerous import BadSignature, URLSafeSerializer
@@ -19,48 +21,42 @@ inventory = Blueprint("inventory", __name__, url_prefix="/foods")
 
 
 def get_db():
-    """Return the MongoDB database shared by the Web modules."""
+    """Shared database"""
     return current_app.extensions["expirymate_db"]
 
 
 @inventory.app_context_processor
 def food_options():
-    """Make common food fields available to scan and inventory templates."""
+    """Labels and places for templates"""
     return {"labels": repository.LABELS, "places": repository.PLACES}
 
 
 @inventory.get("/")
 def index():
-    """Show the current food inventory with optional filters."""
+    """List foods"""
     place = request.args.get("place", "")
     word = request.args.get("q", "").strip()[:100]
     order = request.args.get("order", "asc")
     if place and place not in repository.PLACES or order not in {"asc", "desc"}:
         abort(400, "Choose a valid storage location and date order.")
-    foods = repository.find(
-        get_db(), place=place, word=word, descending=order == "desc"
-    )
-    reminder_for = current_app.config["INVENTORY_REMINDER"]
+    foods = repository.find(get_db(), place=place, word=word, user=session["user"])
+    if order == "desc":
+        foods.reverse()
     return render_template(
-        "inventory.html",
-        foods=foods,
-        place=place,
-        q=word,
-        order=order,
-        reminder_for=reminder_for,
+        "inventory.html", foods=foods, place=place, q=word, order=order
     )
 
 
 def save_new_food(values, *, request_id):
-    """Save either entry form through the same inventory workflow."""
-    repository.add(get_db(), values, request_id=request_id)
+    """Save new food"""
+    repository.add(get_db(), values, user=session["user"], request_id=request_id)
     flash("Food added to your inventory.", "success")
     return redirect(url_for("inventory.index"), code=303)
 
 
 @inventory.route("/new", methods=["GET", "POST"])
 def create():
-    """Create a food from the manual entry form."""
+    """Add food by hand"""
     signer = URLSafeSerializer(current_app.secret_key, salt="manual-food")
     values, error = {}, None
     if request.method == "POST":
@@ -87,9 +83,9 @@ def create():
 
 @inventory.route("/<key>/edit", methods=["GET", "POST"])
 def update(key):
-    """Edit a food while preserving its status and linked scan."""
+    """Edit food"""
     db = get_db()
-    values = repository.get(db, key)
+    values = repository.get(db, key, user=session["user"])
     if values is None:
         abort(404, "This food could not be found.")
     error = None
@@ -103,6 +99,7 @@ def update(key):
                     field: values.get(field)
                     for field in ("name", "date", "label", "place")
                 },
+                user=session["user"],
             )
         except ValueError as failure:
             error = str(failure)

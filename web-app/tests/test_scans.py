@@ -1,4 +1,4 @@
-"""Test photo handling, scan review, and the ML service contract."""
+"""Scan tests"""
 
 from datetime import datetime, timezone
 from io import BytesIO
@@ -6,26 +6,29 @@ from unittest.mock import Mock
 
 import pytest
 import requests
+
 from bson import ObjectId
+
 from PIL import Image
 from pymongo.errors import ServerSelectionTimeoutError
 
 from inventory import repository
 from scans import service
-from tests.helpers import FOOD, hidden
+
+from tests.helpers import FOOD, USER, hidden
 
 DATE = {"date": "2026-12-03", "label": "best", "raw": "12/03/26"}
 
 
 def image_file(image_format="PNG"):
-    """Return a small, valid image stream for upload."""
+    """Small image"""
     stream = BytesIO()
     Image.new("RGB", (12, 8), "white").save(stream, format=image_format)
     return BytesIO(stream.getvalue())
 
 
 def upload(client, image=None):
-    """Submit a package photo using the browser form."""
+    """Send photo form"""
     page = client.get("/scans/new")
     data = {"csrf_token": hidden(page, "csrf_token")}
     if image is not None:
@@ -34,7 +37,7 @@ def upload(client, image=None):
 
 
 def test_demo_upload_confirm_activity(client, db):
-    """From upload through confirmation, save once and retain the scan link."""
+    """Upload, confirm and save"""
     assert b"No scans yet" in client.get("/scans/").data
     uploaded = upload(client, image_file())
     assert uploaded.status_code == 303
@@ -48,6 +51,11 @@ def test_demo_upload_confirm_activity(client, db):
     assert scan["engine"] == "demo"
     review = client.get(uploaded.location)
     assert b"Example scan result" in review.data
+    photo_url = f"/scans/{scan['_id']}/photo"
+    assert photo_url.encode() in review.data
+    picture = client.get(photo_url)
+    assert picture.status_code == 200 and picture.mimetype == "image/png"
+    assert picture.data == image_file().getvalue()
     assert f"value=\"{scan['dates'][0]['date']}\"".encode() in review.data
     form = {**FOOD, "csrf_token": hidden(review, "csrf_token"), "scan": str(ObjectId())}
     invalid = client.post(uploaded.location, data={**form, "date": ""})
@@ -57,7 +65,7 @@ def test_demo_upload_confirm_activity(client, db):
         client.post(uploaded.location, data={**form, "name": "Duplicate"}).status_code
         == 303
     )
-    (item,) = repository.find(db)
+    (item,) = repository.find(db, user=USER)
     assert item["name"] == "Plain Yogurt" and item["scan"] == str(scan["_id"])
     assert item["date"] == FOOD["date"]
     activity = client.get("/scans/")
@@ -74,7 +82,7 @@ def test_demo_upload_confirm_activity(client, db):
     ],
 )
 def test_bad_upload_has_manual_fallback(client, db, photo, message):
-    """Bad or oversized uploads never create scan records."""
+    """Bad uploads refused"""
     response = upload(client, BytesIO(photo) if photo is not None else None)
     assert response.status_code == (413 if b"too large" in message else 400)
     assert message in response.data
@@ -94,7 +102,7 @@ def test_bad_upload_has_manual_fallback(client, db, photo, message):
     ],
 )
 def test_scan_review_edge_cases(client, db, dates, problems, message):
-    """No date, a production date, or ambiguity must leave the form date empty."""
+    """Date left empty"""
     record = db.scans.insert_one(
         {
             "time": datetime.now(timezone.utc),
@@ -102,6 +110,7 @@ def test_scan_review_edge_cases(client, db, dates, problems, message):
             "text": "<script>not HTML</script>" if dates else "",
             "dates": dates,
             "problems": problems,
+            "user": USER,
         }
     )
     response = client.get(f"/scans/{record.inserted_id}/confirm")
@@ -113,7 +122,7 @@ def test_scan_review_edge_cases(client, db, dates, problems, message):
 
 
 def test_real_ml_contract(client, db, app, monkeypatch):
-    """POST JPEG bytes to A and read the resulting scan from shared storage."""
+    """Real ML client"""
     app.config.update(MOCK_OCR=False, ML_URL="http://ml:8000/")
     saved = db.scans.insert_one(
         {
@@ -141,14 +150,15 @@ def test_real_ml_contract(client, db, app, monkeypatch):
     assert response.status_code == 303
     assert b"2026-12-03" in client.get(response.location).data
     assert b"BEST" in client.get("/scans/").data
-    assert db.scans.count_documents({}) == 1
+    assert db.scans.count_documents({"user": USER}) == 1
+    assert db.photos.find_one({"user": USER})["data"] == expected_photo
 
 
 @pytest.mark.parametrize(
     "failure", ["timeout", "http", "json", "invalid-id", "missing-record"]
 )
 def test_ml_failure(client, app, monkeypatch, failure):
-    """A service failure lets users continue with manual entry."""
+    """ML client down"""
     app.config["MOCK_OCR"] = False
     response = Mock(status_code=500 if failure == "http" else 200)
     response.json.return_value = {
@@ -167,7 +177,7 @@ def test_ml_failure(client, app, monkeypatch, failure):
 
 
 def test_failed_scan_activity(client, db):
-    """Failed scans are visible but cannot be used for automatic entry."""
+    """Failed scan"""
     saved = db.scans.insert_one(
         {
             "time": datetime.now(timezone.utc),
@@ -176,6 +186,7 @@ def test_failed_scan_activity(client, db):
             "dates": [],
             "problems": [],
             "error": "Unreadable package",
+            "user": USER,
         }
     )
     assert b"Unreadable package" in client.get("/scans/").data
@@ -184,7 +195,7 @@ def test_failed_scan_activity(client, db):
 
 
 def test_database_unavailable(client, monkeypatch):
-    """Return a user-facing status page when the shared database is down."""
+    """Database down"""
     monkeypatch.setattr(
         repository, "find", Mock(side_effect=ServerSelectionTimeoutError)
     )

@@ -10,11 +10,15 @@ from flask import (
     redirect,
     render_template,
     request,
+    session,
     url_for,
 )
 
 from inventory import repository
-from reminders.rules import left, state
+
+from reminders.rules import left
+
+from reminders.rules import state
 
 reminders = Blueprint("reminders", __name__, url_prefix="/reminders")
 
@@ -36,7 +40,7 @@ def prepare_food(food, today):
 def index():
     """active foods and reminder states"""
     today = date.today()
-    foods = repository.find(get_db(), status="active")
+    foods = repository.find(get_db(), status="active", user=session["user"])
     foods = [prepare_food(food, today) for food in foods]
     urgent_foods = [food for food in foods if food["reminder_state"] != "fine"]
 
@@ -58,7 +62,7 @@ def update_status(key):
     if new_status not in {"active", "consumed", "discarded"}:
         abort(400, "Invalid food status.")
 
-    success = repository.mark(get_db(), key, new_status)
+    success = repository.mark(get_db(), key, new_status, user=session["user"])
     if not success:
         abort(404, "food could not be found.")
 
@@ -79,8 +83,8 @@ def update_status(key):
 def history():
     """Display consumed foods"""
     db = get_db()
-    consumed = repository.find(db, status="consumed")
-    discarded = repository.find(db, status="discarded")
+    consumed = repository.find(db, status="consumed", user=session["user"])
+    discarded = repository.find(db, status="discarded", user=session["user"])
     foods = sorted(consumed + discarded, key=lambda food: (food["date"], food["id"]))
 
     return render_template(
