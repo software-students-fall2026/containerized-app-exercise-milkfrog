@@ -27,6 +27,7 @@ services:
         condition: service_healthy
 
   ml:
+    profiles: ["full"]
     build: ./machine-learning-client
     expose:
       - "8000"

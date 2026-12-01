@@ -21,6 +21,6 @@ jobs:
           python -m pip install --upgrade pip pipenv
           pipenv --python "$(command -v python)" sync --dev
       - name: Test
-        run: pipenv run pytest --cov=app --cov=inventory --cov=scans --cov=reminders --cov-report=term-missing --cov-fail-under=80
+        run: pipenv run pytest --cov=app --cov=integrated_app --cov=inventory --cov=scans --cov=reminders --cov-report=term-missing --cov-fail-under=80
       - name: Build image
         run: docker build -t expirymate-web .

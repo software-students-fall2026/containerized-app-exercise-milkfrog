@@ -10,7 +10,6 @@ from pymongo.errors import PyMongoError
 from inventory.routes import inventory
 from scans.routes import scans
 from scans.service import MAX_REQUEST_BYTES
-from reminders.routes import reminders
 
 
 def create_app(config=None):
@@ -37,7 +36,6 @@ def create_app(config=None):
 
     app.register_blueprint(inventory)
     app.register_blueprint(scans)
-    app.register_blueprint(reminders)
     app.jinja_env.globals["csrf_token"] = csrf_token
 
     @app.before_request
