@@ -1,9 +1,11 @@
-"""Shared food storage and validation for inventory, scans and reminders."""
+"""Food storage"""
 
 import re
+
 from datetime import date
 
 from bson import ObjectId
+
 from pymongo.errors import DuplicateKeyError
 
 LABELS = {
@@ -18,12 +20,12 @@ STATUSES = {"active", "consumed", "discarded"}
 
 
 def object_id(value):
-    """Return a database key, or None when the input is not a valid ID."""
+    """Database key or None"""
     return ObjectId(value) if ObjectId.is_valid(value) else None
 
 
 def parse_date(value):
-    """Read an exact YYYY-MM-DD calendar date."""
+    """Read YYYYMMDD date"""
     if not isinstance(value, str) or not re.fullmatch(
         r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value
     ):
@@ -61,8 +63,8 @@ def _public(document):
     }
 
 
-def add(db, food, *, request_id=None):
-    """Create active food and return its string ID. Repeated request IDs save once."""
+def add(db, food, *, user, request_id=None):
+    """Add food"""
     document = _validated(food)
     if food.get("scan") is not None:
         scan_key = object_id(food["scan"])
@@ -70,6 +72,7 @@ def add(db, food, *, request_id=None):
             raise ValueError("Invalid linked scan.")
         document["scan"] = str(scan_key)
     document["status"] = "active"
+    document["user"] = user
     if request_id is None:
         return str(db.foods.insert_one(document).inserted_id)
     key = object_id(request_id)
@@ -84,48 +87,50 @@ def add(db, food, *, request_id=None):
     return str(key)
 
 
-def get(db, key):
-    """Return a food by ID, or None."""
+def get(db, key, *, user):
+    """Get food"""
     key = object_id(key)
-    document = db.foods.find_one({"_id": key}) if key is not None else None
+    document = (
+        db.foods.find_one({"_id": key, "user": user}) if key is not None else None
+    )
     return _public(document) if document is not None else None
 
 
-def find(db, status="active", place=None, word=None, *, descending=False):
-    """Find foods in date order with optional place and literal name filters."""
+def find(db, status="active", place=None, word=None, *, user):
+    """Find foods"""
     if status not in STATUSES:
         raise ValueError("Invalid food status.")
-    query = {"status": status}
+    query = {"user": user, "status": status}
     if place:
         if place not in PLACES:
             raise ValueError("Invalid storage location.")
         query["place"] = place
     if word and (word := word.strip()):
         query["name"] = {"$regex": re.escape(word), "$options": "i"}
-    direction = -1 if descending else 1
     return [
-        _public(item)
-        for item in db.foods.find(query).sort([("date", direction), ("_id", 1)])
+        _public(item) for item in db.foods.find(query).sort([("date", 1), ("_id", 1)])
     ]
 
 
-def edit(db, key, changes):
-    """Update editable fields and return whether the food exists."""
+def edit(db, key, changes, *, user):
+    """Edit food"""
     values = _validated(changes, partial=True)
     if not values:
-        return get(db, key) is not None
-    return _update(db, key, values)
+        return get(db, key, user=user) is not None
+    return _update(db, key, user, values)
 
 
-def mark(db, key, status):
-    """Update food status for D's history and reminder routes."""
+def mark(db, key, status, *, user):
+    """Change food status"""
     if status not in STATUSES:
         raise ValueError("Invalid food status.")
-    return _update(db, key, {"status": status})
+    return _update(db, key, user, {"status": status})
 
 
-def _update(db, key, values):
+def _update(db, key, user, values):
     key = object_id(key)
     if key is None:
         return False
-    return bool(db.foods.update_one({"_id": key}, {"$set": values}).matched_count)
+    return bool(
+        db.foods.update_one({"_id": key, "user": user}, {"$set": values}).matched_count
+    )

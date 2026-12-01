@@ -1,20 +1,36 @@
-"""Flask entry point for the ExpiryMate web subsystem."""
+"""Web app"""
 
 import os
-from secrets import compare_digest, token_hex
+from secrets import compare_digest
+from secrets import token_hex
 
-from flask import Flask, abort, redirect, render_template, request, session, url_for
+
+from flask import Flask
+from flask import abort
+from flask import redirect
+
+from flask import render_template
+
+from flask import request
+from flask import session
+from flask import url_for
+
+
 from pymongo import MongoClient
+
 from pymongo.errors import PyMongoError
 
+from accounts.routes import accounts
 from inventory.routes import inventory
 from scans.routes import scans
+
 from scans.service import MAX_REQUEST_BYTES
+
 from reminders.routes import reminders
 
 
 def create_app(config=None):
-    """Create the application, with an optional database override for tests."""
+    """Build Flask"""
     app = Flask(__name__)
     app.config.from_mapping(
         SECRET_KEY=os.getenv("SECRET_KEY") or token_hex(32),
@@ -24,7 +40,6 @@ def create_app(config=None):
         MOCK_OCR=os.getenv("MOCK_OCR") == "1",
         MAX_CONTENT_LENGTH=MAX_REQUEST_BYTES,
         SESSION_COOKIE_SAMESITE="Lax",
-        INVENTORY_REMINDER=None,
     )
     if config:
         app.config.update(config)
@@ -35,10 +50,21 @@ def create_app(config=None):
         db = mongo[app.config["MONGO_DBNAME"]]
     app.extensions["expirymate_db"] = db
 
+    app.register_blueprint(accounts)
     app.register_blueprint(inventory)
     app.register_blueprint(scans)
     app.register_blueprint(reminders)
     app.jinja_env.globals["csrf_token"] = csrf_token
+
+    @app.before_request
+    def require_login():
+        if "user" in session or request.endpoint in (
+            "accounts.login",
+            "accounts.register",
+            "static",
+        ):
+            return None
+        return redirect(url_for("accounts.login"))
 
     @app.before_request
     def protect_forms():
@@ -89,7 +115,7 @@ def create_app(config=None):
 
 
 def csrf_token():
-    """Return a token tied to this browser session."""
+    """Form token"""
     if "csrf_token" not in session:
         session["csrf_token"] = token_hex(32)
     return session["csrf_token"]

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{%block title%}{{ title }}{%endblock%}
+{%block content%}
+
+<h1>{{ title }}</h1>
+
+
+
+<form method="post">
+
+  {%if error%}
+  <p class="error">{{ error }}</p>
+  {%endif%}
+
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <label for="account-name">Username</label>
+  <input id="account-name" name="name" value="{{ request.form.get('name', '') }}" maxlength="30" required>
+  <label for="account-password">Password</label>
+  <input id="account-password" type="password" name="password" required>
+  <p><button type="submit">{{ title }}</button></p>
+
+</form>
+
+
+
+{%if page=='register'%}
+<p>Already have an account? <a href="{{ url_for('accounts.login') }}">Log in</a></p>
+{% else%}
+<p>No account yet? <a href="{{ url_for('accounts.register') }}">Create an account</a></p>
+{%endif%}
+
+
+
+{% endblock %}

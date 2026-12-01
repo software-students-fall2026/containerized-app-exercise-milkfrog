@@ -4,7 +4,7 @@
 # ExpiryMate
 
 ExpiryMate keeps track of when your food expires. You take a photo of the date on a
-package, our machine learning client reads the text and finds thedate. 
+package, our machine learning client reads the text and finds the date. 
 You check it, save the food, and the reminders page shows what is already past
 its date or coming up soon.
 
@@ -25,22 +25,21 @@ its date or coming up soon.
    ```
 
 2. Make a `.env` file from the example. On macOS or Linux run `cp .env.example .env`,
-   and in Windows PowerShell run `Copy-Item .env.example .env`.
+   and in Windows run `Copy-Item .env.example .env`.
 
-3. Start the web app, client and MongoDB:
+3. Start web app, client and MongoDB:
 
    ```sh
    docker compose up --build -d
    ```
 
-   The first build takes a few minutes because it installs the OCR libraries.
 
-4. Go to [http://localhost:5000](http://localhost:5000).
+4. Go to [http://localhost:5000](http://localhost:5000) and create an account.
 
 
 ## Environment variables
 
-- `WEB_PORT`: port of the web app
+- `WEB_PORT`: port of web app
 - `MONGO_DBNAME`: database used by both parts
 - `MOCK_OCR`: set it to `1` to skip client and save a fake scan instead
 - `ML_URL`: where the web app sends photos
@@ -49,4 +48,4 @@ its date or coming up soon.
 ## Database
 
 MongoDB runs from the official `mongo` image inside Docker Compose, so
-nothing to install. No starter data is needed.
+nothing to install

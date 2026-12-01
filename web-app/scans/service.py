@@ -1,14 +1,19 @@
-"""Image validation, the ML HTTP client, and scan reads."""
+"""Photos and scans"""
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
+from datetime import timedelta
+from datetime import timezone
+
 from io import BytesIO
 
 import requests
+
 from PIL import Image
 
 from inventory.repository import object_id
 
 MAX_REQUEST_BYTES = 10_000_000
+
 IMAGE_TYPES = {
     "JPEG": ("package.jpg", "image/jpeg"),
     "PNG": ("package.png", "image/png"),
@@ -16,11 +21,11 @@ IMAGE_TYPES = {
 
 
 class ScanUnavailable(Exception):
-    """The ML service did not return a usable scan ID."""
+    """ML client failed"""
 
 
 def validate_photo(photo):
-    """Read and validate JPEG or PNG content independently of its filename."""
+    """Check photo"""
     if photo is None:
         raise ValueError("Take a photo or choose a JPEG or PNG to upload.")
     content = photo.read()
@@ -46,7 +51,7 @@ def validate_photo(photo):
 
 
 def scan_with_ml(base_url, content, image_format):
-    """Send a photo using A's multipart contract and return the stored scan ID."""
+    """Send photo to ML client"""
     name, mimetype = IMAGE_TYPES[image_format]
     try:
         reply = requests.post(
@@ -65,8 +70,8 @@ def scan_with_ml(base_url, content, image_format):
     return str(key)
 
 
-def create_demo_scan(db, photo):
-    """Store a clearly labelled example using the shared scan record shape."""
+def create_demo_scan(db, photo, user):
+    """Save demo scan"""
     now = datetime.now(timezone.utc)
     example_date = (now.date() + timedelta(days=5)).isoformat()
     document = {
@@ -78,16 +83,45 @@ def create_demo_scan(db, photo):
         "problems": [],
         "lines": [],
         "photo": photo,
+        "user": user,
     }
     return str(db.scans.insert_one(document).inserted_id)
 
 
-def get_scan(db, scan_id):
-    """Read a scan saved by the ML client."""
+def assign_scan(db, scan_id, user):
+    """Give scan to user"""
+    db.scans.update_one(
+        {"_id": object_id(scan_id), "user": {"$exists": False}},
+        {"$set": {"user": user}},
+    )
+
+
+def save_photo(db, scan_id, user, content, image_format):
+    """Save photo"""
+    db.photos.insert_one(
+        {
+            "_id": object_id(scan_id),
+            "user": user,
+            "data": content,
+            "type": IMAGE_TYPES[image_format][1],
+        }
+    )
+
+
+def get_photo(db, scan_id, user):
+    """Get photo"""
     key = object_id(scan_id)
-    return db.scans.find_one({"_id": key}) if key is not None else None
+    return db.photos.find_one({"_id": key, "user": user}) if key is not None else None
 
 
-def recent_scans(db):
-    """Return the most recent scan activity, including failed recognition."""
-    return list(db.scans.find().sort([("time", -1), ("_id", -1)]).limit(50))
+def get_scan(db, scan_id, user):
+    """Get scan"""
+    key = object_id(scan_id)
+    return db.scans.find_one({"_id": key, "user": user}) if key is not None else None
+
+
+def recent_scans(db, user):
+    """Recent scans"""
+    return list(
+        db.scans.find({"user": user}).sort([("time", -1), ("_id", -1)]).limit(50)
+    )
