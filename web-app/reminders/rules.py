@@ -1,10 +1,10 @@
-"""Date calculation and reminder rules for ExpiryMate."""
+"""Reminder rules"""
 
 from datetime import date as date_type
 
 
 def _to_date(value):
-    """Convert an ISO date string or date object into a date object."""
+    """Turn text into date"""
 
     if isinstance(value, date_type):
         return value
@@ -19,13 +19,7 @@ def _to_date(value):
 
 
 def left(date, today):
-    """
-    Calculate the number of days remaining until a package date.
-
-    Positive number: days remaining.
-    Zero: package date is today.
-    Negative number: package date has passed.
-    """
+    """Days left"""
 
     package_date = _to_date(date)
     current_date = _to_date(today)
@@ -34,15 +28,7 @@ def left(date, today):
 
 
 def state(date, today, ahead=3):
-    """
-    Determine the reminder state of a food item.
-
-    Returns:
-        past: Package date has passed.
-        today: Package date is today.
-        soon: Package date is within the reminder period.
-        fine: No reminder is needed.
-    """
+    """Reminder state"""
 
     if not isinstance(ahead, int) or isinstance(ahead, bool) or ahead < 0:
         raise ValueError("Reminder days must be a non-negative integer.")

@@ -53,7 +53,7 @@ if (navigator.mediaDevices?.getUserMedia && typeof DataTransfer !== "undefined")
   start.addEventListener("click", async () => {
     const request = ++cameraRequest;
     start.disabled = true;
-    message("Opening camera…");
+    message("Opening camera...");
     try {
       const opened = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: "environment" }, width: { ideal: 1600 } },

@@ -44,7 +44,7 @@ def _validated(fields, *, partial=False):
         value = fields.get(field)
         if field == "name":
             if not isinstance(value, str) or not 1 <= len(value.strip()) <= 100:
-                raise ValueError("Enter a food name of 1–100 characters.")
+                raise ValueError("Enter a food name of 1-100 characters.")
             value = value.strip()
         elif field == "date":
             value = parse_date(value).isoformat()
@@ -81,7 +81,6 @@ def add(db, food, *, user, request_id=None):
     try:
         db.foods.update_one({"_id": key}, {"$setOnInsert": document}, upsert=True)
     except DuplicateKeyError:
-        # A concurrent upsert can win the race to insert the same key.
         if not db.foods.find_one({"_id": key}):
             raise
     return str(key)

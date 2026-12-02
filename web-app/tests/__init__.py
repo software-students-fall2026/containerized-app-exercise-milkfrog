@@ -1,1 +1,1 @@
-"""ExpiryMate Web tests."""
+"""Web tests"""
