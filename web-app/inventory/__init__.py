@@ -1,1 +1,1 @@
-"""Food inventory and persistence."""
+"""Food inventory"""
